@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorting the News — Topic Classifier</title>
+<style>
+  :root {
+    --ink: #111827;
+    --muted: #6b7280;
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --line: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+  header h1 { margin: 0; font-size: 1.9rem; }
+  header p { margin: 6px 0 0; color: var(--muted); }
+  .badges { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 22px; }
+  .badge {
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 14px; font-size: 0.85rem; color: var(--muted);
+  }
+  .badge b { color: var(--ink); }
+  .input-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px; margin-bottom: 22px;
+  }
+  textarea {
+    width: 100%; min-height: 130px; resize: vertical;
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+    font: inherit; color: var(--ink); background: #fafafa;
+  }
+  textarea:focus { outline: 2px solid #2563eb; border-color: transparent; }
+  .actions { display: flex; gap: 10px; margin-top: 12px; }
+  button {
+    font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 18px; cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .primary { background: #2563eb; color: white; }
+  .primary:disabled { opacity: 0.6; cursor: wait; }
+  .ghost { background: transparent; color: var(--muted); border-color: var(--line); }
+  .error {
+    display: none; margin-top: 12px; padding: 10px 14px; border-radius: 8px;
+    background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 0.9rem;
+  }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px;
+  }
+  .card h2 { margin: 0; font-size: 1rem; color: var(--muted); font-weight: 600; }
+  .verdict {
+    font-size: 1.6rem; font-weight: 700; text-transform: capitalize;
+    margin: 10px 0 2px;
+  }
+  .confidence { font-size: 0.85rem; color: var(--muted); margin-bottom: 14px; }
+  .bar-row { display: grid; grid-template-columns: 105px 1fr 48px; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 0.8rem; }
+  .bar-row .name { color: var(--muted); text-transform: capitalize; }
+  .bar-row.top .name, .bar-row.top .pct { font-weight: 700; color: var(--ink); }
+  .track { background: var(--line); border-radius: 999px; height: 8px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; background: #9ca3af; }
+  .bar-row.top .fill { background: var(--bar-color, #2563eb); }
+  .pct { text-align: right; color: var(--muted); }
+  footer { margin-top: 26px; font-size: 0.78rem; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Sorting the News</h1>
+    <p>Automatic topic classification of news articles — paste a story and see what all three models predict.</p>
+  </header>
+  <div class="badges" id="badges"><span class="badge">Loading model results…</span></div>
+
+  <div class="input-card">
+    <textarea id="text" placeholder="Paste a news article here…"></textarea>
+    <div class="actions">
+      <button class="primary" id="go">Classify</button>
+      <button class="ghost" id="example">Try an example</button>
+    </div>
+    <div class="error" id="error"></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <footer>CompE 510 · Team 7 · BBC News dataset (tech, business, sport, entertainment, politics) · SVM, k-NN and Passive-Aggressive</footer>
+</div>
+
+<script>
+const CATEGORY_COLORS = {
+  business: "#2563eb",
+  entertainment: "#9333ea",
+  politics: "#dc2626",
+  sport: "#16a34a",
+  tech: "#ea580c",
+};
+const EXAMPLE =
+  "Chelsea secured a dramatic 3-2 victory over Manchester United at Stamford Bridge on Saturday, " +
+  "with a stoppage-time winner sending the home fans into raptures. The manager praised his squad's " +
+  "resilience after the late equalizer from the striker, saying the three points could prove decisive " +
+  "in the title race as the campaign heads into its final stretch.";
+
+const $ = (id) => document.getElementById(id);
+
+async function loadModelBadges() {
+  try {
+    const res = await fetch("/models");
+    const info = await res.json();
+    const badges = Object.values(info).map((m) =>
+      m.accuracy == null
+        ? `<span class="badge">${m.title}: <b>not implemented</b></span>`
+        : `<span class="badge">${m.title}: <b>${(m.accuracy * 100).toFixed(1)}%</b> test accuracy</span>`);
+    $("badges").innerHTML = badges.join("");
+  } catch {
+    $("badges").innerHTML = '<span class="badge">Could not load model metrics</span>';
+  }
+}
+
+function renderCard(name, result) {
+  if (result.status === "not_implemented") {
+    return `<div class="card">
+      <h2>${result.title}</h2>
+      <div class="verdict" style="color:var(--muted)">Not implemented yet</div>
+      <div class="confidence">Add this model in <code>scripts/train.py</code> and <code>app/main.py</code>, then re-run the training script.</div>
+    </div>`;
+  }
+  const color = CATEGORY_COLORS[result.prediction] || "#9ca3af";
+  const rows = Object.entries(result.scores)
+    .sort((a, b) => b[1] - a[1])
+    .map(([label, score]) => {
+      const top = label === result.prediction ? " top" : "";
+      const rowColor = CATEGORY_COLORS[label] || "#9ca3af";
+      return `<div class="bar-row${top}" style="--bar-color:${rowColor}">
+        <span class="name">${label}</span>
+        <div class="track"><div class="fill" style="width:${(score * 100).toFixed(1)}%"></div></div>
+        <span class="pct">${(score * 100).toFixed(1)}%</span>
+      </div>`;
+    }).join("");
+  return `<div class="card">
+    <h2>${result.title}</h2>
+    <div class="verdict" style="color:${color}">${result.prediction}</div>
+    <div class="confidence">${(result.confidence * 100).toFixed(1)}% confident</div>
+    ${rows}
+  </div>`;
+}
+
+async function classify() {
+  const text = $("text").value;
+  const errorBox = $("error");
+  errorBox.style.display = "none";
+  $("go").disabled = true;
+  try {
+    const res = await fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Prediction failed");
+    const entries = Object.entries(data.models);
+    $("cards").innerHTML = entries.map(([name, result]) => renderCard(name, result)).join("");
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.style.display = "block";
+    $("cards").innerHTML = "";
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+$("go").addEventListener("click", classify);
+$("example").addEventListener("click", () => {
+  $("text").value = EXAMPLE;
+  classify();
+});
+loadModelBadges();
+</script>
+</body>
+</html>
