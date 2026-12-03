@@ -25,13 +25,13 @@ MODELS_DIR = ROOT / "models"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MODEL_FILES = {
-    "svm": "svm.joblib",
+    "naive_bayes": "naive_bayes.joblib",
     "knn": "knn.joblib",
     "passive_aggressive": "passive_aggressive.joblib",
 }
 
 MODEL_TITLES = {
-    "svm": "SVM",
+    "naive_bayes": "Multinomial Naive Bayes",
     "knn": "k-Nearest Neighbors",
     "passive_aggressive": "Passive-Aggressive",
 }
@@ -113,10 +113,25 @@ def probabilities_for(name: str, model, vector) -> np.ndarray:
     For example, a k-NN classifier can return its predict_proba row,
     and a linear model can return a softmax of its decision_function row.
     """
-    raise NotImplementedError(
-        f"Probabilities for '{name}' are not implemented yet. "
-        "Implement it in probabilities_for() in app/main.py."
-    )
+    if name in ("knn", "naive_bayes"):
+        scores = model.predict_proba(vector)[0]
+        classes = model.classes_
+
+    elif name == "passive_aggressive":
+        raw_scores = model.decision_function(vector)
+        classes = model.classes_
+        scores = softmax(raw_scores[0])
+
+    else:
+        raise NotImplementedError(
+            f"Probabilities for '{name}' are not implemented yet."
+        )
+
+    probabilities = np.zeros(int(max(classes)) + 1)
+
+    for i, class_index in enumerate(classes):
+        probabilities[int(class_index)] = scores[i]
+    return probabilities
 
 
 @app.post("/predict")
