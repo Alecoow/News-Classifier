@@ -25,13 +25,13 @@ MODELS_DIR = ROOT / "models"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MODEL_FILES = {
-    "svm": "svm.joblib",
+    "naive_bayes": "naive_bayes.joblib",
     "knn": "knn.joblib",
     "passive_aggressive": "passive_aggressive.joblib",
 }
 
 MODEL_TITLES = {
-    "svm": "SVM",
+    "naive_bayes": "Multinomial Naive Bayes",
     "knn": "k-Nearest Neighbors",
     "passive_aggressive": "Passive-Aggressive",
 }
@@ -107,21 +107,31 @@ def model_info():
 def probabilities_for(name: str, model, vector) -> np.ndarray:
     """Turn one model's raw output into per-class probabilities.
 
-    TODO: the "svm" branch is not implemented yet (linear models return
-    a softmax of their decision_function row).
+    TODO: each team member implements the branch for their own model.
     The returned array must have one entry per class, in the order of
     models/labels.json, with non-negative values that sum to 1.
+    For example, a k-NN classifier can return its predict_proba row,
+    and a linear model can return a softmax of its decision_function row.
     """
-    x = vector.reshape(1, -1)
-    if name == "knn":
-        # For k-NN, predict_proba is the fraction of the k nearest neighbors in each class.
-        return model.predict_proba(x)[0]
-    if name == "passive_aggressive":
-        return softmax(model.decision_function(x)[0])
-    raise NotImplementedError(
-        f"Probabilities for '{name}' are not implemented yet. "
-        "Implement it in probabilities_for() in app/main.py."
-    )
+    if name in ("knn", "naive_bayes"):
+        scores = model.predict_proba(vector)[0]
+        classes = model.classes_
+
+    elif name == "passive_aggressive":
+        raw_scores = model.decision_function(vector)
+        classes = model.classes_
+        scores = softmax(raw_scores[0])
+
+    else:
+        raise NotImplementedError(
+            f"Probabilities for '{name}' are not implemented yet."
+        )
+
+    probabilities = np.zeros(int(max(classes)) + 1)
+
+    for i, class_index in enumerate(classes):
+        probabilities[int(class_index)] = scores[i]
+    return probabilities
 
 
 @app.post("/predict")
