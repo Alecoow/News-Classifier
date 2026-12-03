@@ -4,14 +4,13 @@ CompE 510 final project (Team 7). A machine learning demo that classifies news a
 one of five BBC categories: **tech, business, sport, entertainment, politics**.
 
 The app is built to train and compare three classifiers on the same pipeline — one per team
-member. The algorithm implementations are currently **TODO placeholders**; each member adds
-their own model as described below.
+member. The SVM is still a **TODO placeholder**; k-NN and Passive-Aggressive are implemented.
 
-| Model | To implement in |
+| Model | Status |
 | --- | --- |
-| SVM | `scripts/train.py` → `build_model("svm")` |
-| k-Nearest Neighbors | `scripts/train.py` → `build_model("knn")` |
-| Passive-Aggressive | `scripts/train.py` → `build_model("passive_aggressive")` |
+| SVM | TODO — implement in `scripts/train.py` → `build_model("svm")` |
+| k-Nearest Neighbors | implemented |
+| Passive-Aggressive | implemented |
 
 ## Quick start
 

@@ -10,6 +10,7 @@ Unimplemented models are skipped here and shown as "not implemented" in the web 
 """
 
 import json
+import warnings
 from pathlib import Path
 
 import joblib
@@ -18,7 +19,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import PassiveAggressiveClassifier
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.neighbors import KNeighborsClassifier
+
+warnings.filterwarnings("ignore", category=FutureWarning, message=".*PassiveAggressiveClassifier.*")
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -52,15 +57,16 @@ MODEL_TITLES = {
 def build_model(name: str):
     """Create the estimator for the given model name.
 
-    TODO: each team member implements one of the three:
-      - "svm": Support Vector Machine
-      - "knn": k-Nearest Neighbors
-      - "passive_aggressive": Passive-Aggressive
+    TODO: "svm" (Support Vector Machine) is not implemented yet.
 
     Return any scikit-learn classifier with .fit(X, y) and .predict(X).
     The web app also needs per-class probabilities from your model:
     implement the matching branch in probabilities_for() in app/main.py.
     """
+    if name == "knn":
+        return KNeighborsClassifier(n_neighbors=5)
+    if name == "passive_aggressive":
+        return PassiveAggressiveClassifier(C=0.1, max_iter=1000, random_state=42)
     raise NotImplementedError(
         f"Model '{name}' is not implemented yet. "
         "Implement it in build_model() in scripts/train.py."

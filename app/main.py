@@ -107,12 +107,17 @@ def model_info():
 def probabilities_for(name: str, model, vector) -> np.ndarray:
     """Turn one model's raw output into per-class probabilities.
 
-    TODO: each team member implements the branch for their own model.
+    TODO: the "svm" branch is not implemented yet (linear models return
+    a softmax of their decision_function row).
     The returned array must have one entry per class, in the order of
     models/labels.json, with non-negative values that sum to 1.
-    For example, a k-NN classifier can return its predict_proba row,
-    and a linear model can return a softmax of its decision_function row.
     """
+    x = vector.reshape(1, -1)
+    if name == "knn":
+        # For k-NN, predict_proba is the fraction of the k nearest neighbors in each class.
+        return model.predict_proba(x)[0]
+    if name == "passive_aggressive":
+        return softmax(model.decision_function(x)[0])
     raise NotImplementedError(
         f"Probabilities for '{name}' are not implemented yet. "
         "Implement it in probabilities_for() in app/main.py."
